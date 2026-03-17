@@ -15,8 +15,21 @@ const protect = async (req, res, next) => {
       // Verify token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      // Get user from the token
-      req.user = await User.findById(decoded.id).select('-password');
+      // Handle static admin bypass
+      if (decoded.id === 'static-admin-id') {
+        req.user = {
+          _id: 'static-admin-id',
+          name: 'Administrator',
+          email: 'admin@datab2b.in'
+        };
+      } else {
+        // Get user from the token
+        req.user = await User.findById(decoded.id).select('-password');
+      }
+
+      if (!req.user) {
+        return res.status(401).json({ message: 'Not authorized, user not found' });
+      }
 
       next();
     } catch (error) {

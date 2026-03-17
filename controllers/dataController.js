@@ -5,7 +5,7 @@ const Data = require('../models/Data');
 // @access  Public
 const getAllData = async (req, res) => {
   try {
-    const dataItems = await Data.find({}).populate('category', 'name');
+    const dataItems = await Data.find({}).sort({ createdAt: -1 }).populate('category', 'name');
     res.json(dataItems);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -29,7 +29,8 @@ const getDataByCategory = async (req, res) => {
 // @access  Private/Admin
 const createData = async (req, res) => {
   try {
-    const { category, name, description, location, price, sampleData, totalRecords } = req.body;
+    console.log('Create Data Request Body:', req.body);
+    const { category, name, description, location, price, sampleData, totalRecords, link } = req.body;
 
     const dataItem = await Data.create({
       category,
@@ -38,7 +39,8 @@ const createData = async (req, res) => {
       location,
       price,
       sampleData,
-      totalRecords
+      totalRecords,
+      link
     });
 
     res.status(201).json(dataItem);
@@ -68,7 +70,7 @@ const getDataById = async (req, res) => {
 // @access  Private/Admin
 const updateData = async (req, res) => {
   try {
-    const { category, name, description, location, price, sampleData, totalRecords } = req.body;
+    const { category, name, description, location, price, sampleData, totalRecords, link } = req.body;
     const dataItem = await Data.findById(req.params.id);
 
     if (dataItem) {
@@ -79,6 +81,7 @@ const updateData = async (req, res) => {
       dataItem.price = price !== undefined ? price : dataItem.price;
       dataItem.sampleData = sampleData || dataItem.sampleData;
       dataItem.totalRecords = totalRecords !== undefined ? totalRecords : dataItem.totalRecords;
+      dataItem.link = link !== undefined ? link : dataItem.link;
 
       const updatedDataItem = await dataItem.save();
       res.json(updatedDataItem);

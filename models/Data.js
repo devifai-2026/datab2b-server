@@ -28,6 +28,10 @@ const dataSchema = new mongoose.Schema({
   totalRecords: {
     type: Number,
     default: 0
+  },
+  link: {
+    type: String,
+    required: false,
   }
 }, {
   timestamps: true,

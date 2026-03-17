@@ -5,7 +5,7 @@ const Category = require('../models/Category');
 // @access  Public
 const getCategories = async (req, res) => {
   try {
-    const categories = await Category.find({});
+    const categories = await Category.find({}).sort({ createdAt: -1 });
     res.json(categories);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -17,7 +17,7 @@ const getCategories = async (req, res) => {
 // @access  Private/Admin (Public for now as per user request flow)
 const createCategory = async (req, res) => {
   try {
-    const { name, description } = req.body;
+    const { name } = req.body;
 
     const categoryExists = await Category.findOne({ name });
 
@@ -27,7 +27,6 @@ const createCategory = async (req, res) => {
 
     const category = await Category.create({
       name,
-      description,
     });
 
     res.status(201).json(category);
@@ -57,12 +56,11 @@ const getCategoryById = async (req, res) => {
 // @access  Private/Admin
 const updateCategory = async (req, res) => {
   try {
-    const { name, description } = req.body;
+    const { name } = req.body;
     const category = await Category.findById(req.params.id);
 
     if (category) {
       category.name = name || category.name;
-      category.description = description || category.description;
 
       const updatedCategory = await category.save();
       res.json(updatedCategory);

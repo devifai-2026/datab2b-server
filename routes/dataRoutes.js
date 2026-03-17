@@ -9,11 +9,13 @@ const {
   deleteData
 } = require('../controllers/dataController');
 
+const { protect } = require('../middleware/authMiddleware');
+
 router.get('/', getAllData);
-router.post('/', createData);
+router.post('/', protect, createData);
 router.get('/:id', getDataById);
-router.put('/:id', updateData);
-router.delete('/:id', deleteData);
+router.put('/:id', protect, updateData);
+router.delete('/:id', protect, deleteData);
 router.get('/category/:categoryId', getDataByCategory);
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const sendEmail = require('../utils/sendEmail');
 
 // Generate JWT token
 const generateToken = (id) => {
@@ -69,6 +70,28 @@ const loginUser = async (req, res) => {
   }
 };
 
+// @desc    Static Admin Login
+// @route   POST /api/auth/admin-login
+// @access  Public
+const adminLogin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (email === 'admin@datab2b.in' && password === 'admin123') {
+      res.json({
+        _id: 'static-admin-id',
+        name: 'Administrator',
+        email: 'admin@datab2b.in',
+        token: generateToken('static-admin-id'),
+      });
+    } else {
+      res.status(401).json({ message: 'Invalid admin credentials' });
+    }
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // @desc    Forgot Password - Send reset OTP
 // @route   POST /api/auth/forgot-password
 // @access  Public
@@ -81,8 +104,8 @@ const forgotPassword = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // For Demo: Use a static 6-digit OTP
-    const otp = '123456';
+    // Generate a 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
     // Hash OTP and set to resetPasswordOTP field
     user.resetPasswordOTP = crypto
@@ -95,13 +118,36 @@ const forgotPassword = async (req, res) => {
 
     await user.save();
 
-    // Log to console for development
-    console.log(`[DEMO MODE] Password reset OTP for ${email}: ${otp}`);
+    // Send Email
+    const message = `Your password reset OTP is: ${otp}. It is valid for 10 minutes.`;
 
-    res.status(200).json({ 
-      message: 'DEMO MODE: Use OTP 123456 for any email address.',
-      success: true 
-    });
+    try {
+      await sendEmail({
+        email: user.email,
+        subject: 'Password Reset OTP',
+        message: message,
+        html: `
+          <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+            <h2 style="color: #333;">Password Reset</h2>
+            <p>You requested a password reset. Please use the following OTP to reset your password:</p>
+            <h1 style="color: #4F46E5; letter-spacing: 5px;">${otp}</h1>
+            <p>This OTP is valid for 10 minutes.</p>
+            <p>If you didn't request this, please ignore this email.</p>
+          </div>
+        `,
+      });
+
+      res.status(200).json({ 
+        message: 'OTP sent to your email',
+        success: true 
+      });
+    } catch (err) {
+      user.resetPasswordOTP = undefined;
+      user.resetPasswordExpires = undefined;
+      await user.save();
+
+      return res.status(500).json({ message: 'Email could not be sent' });
+    }
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -210,6 +256,7 @@ const updateUserProfile = async (req, res) => {
 module.exports = {
   registerUser,
   loginUser,
+  adminLogin,
   forgotPassword,
   verifyOTP,
   resetPassword,

@@ -7,12 +7,9 @@ const categorySchema = new mongoose.Schema({
     unique: true,
     trim: true,
   },
-  description: {
-    type: String,
-    required: true,
-  },
 }, {
   timestamps: true,
+  strict: false,
 });
 
 const Category = mongoose.model('Category', categorySchema);
