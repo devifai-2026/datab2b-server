@@ -15,6 +15,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  active: {
+    type: Boolean,
+    default: true,
+  },
   resetPasswordOTP: String,
   resetPasswordExpires: Date,
 }, {

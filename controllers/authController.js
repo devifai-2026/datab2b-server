@@ -56,10 +56,14 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email });
 
     if (user && (await user.matchPassword(password))) {
+      if (user.active === false) {
+        return res.status(403).json({ message: 'Account is deactivated. Contact administrator.' });
+      }
       res.json({
         _id: user._id,
         name: user.name,
         email: user.email,
+        active: user.active,
         token: generateToken(user._id),
       });
     } else {
@@ -253,6 +257,41 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
+// @desc    Get all users
+// @route   GET /api/auth/users
+// @access  Private/Admin
+const updateUserStatus = async (req, res) => {
+  try {
+    const { active } = req.body;
+    const user = await User.findById(req.params.id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.active = Boolean(active);
+    await user.save();
+
+    res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      active: user.active,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const getUsers = async (req, res) => {
+  try {
+    const users = await User.find({}).select('-password');
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -261,4 +300,6 @@ module.exports = {
   verifyOTP,
   resetPassword,
   updateUserProfile,
+  getUsers,
+  updateUserStatus,
 };

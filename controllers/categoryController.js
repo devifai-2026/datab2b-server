@@ -1,13 +1,35 @@
 const Category = require('../models/Category');
+const Data = require('../models/Data');
 
-// @desc    Get all categories
-// @route   GET /api/categories
-// @access  Public
 const getCategories = async (req, res) => {
   try {
     const categories = await Category.find({}).sort({ createdAt: -1 });
-    res.json(categories);
+    const allData = await Data.find({});
+    
+    const result = categories.map(cat => {
+      const catId = cat._id.toString();
+      const catName = (cat.name || '').toLowerCase();
+      
+      const categoryData = allData.filter(d => {
+        if (!d.category && !d.industry) return false;
+        const dCat = (d.category || '').toString();
+        const dInd = (d.industry || '').toString();
+        
+        return dCat === catId || 
+               dCat.toLowerCase() === catName || 
+               dInd.toLowerCase() === catName;
+      });
+
+      return {
+        ...cat.toObject(),
+        id: cat._id,
+        datasetCount: categoryData.length
+      };
+    });
+
+    res.json(result);
   } catch (error) {
+    console.error('getCategories Error:', error);
     res.status(500).json({ message: error.message });
   }
 };
