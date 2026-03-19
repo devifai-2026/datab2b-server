@@ -7,6 +7,11 @@ const razorpay = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
+const socketIO = require('../utils/socket');
+const Invoice = require('../models/Invoice');
+const User = require('../models/User');
+const Data = require('../models/Data');
+
 /**
  * @desc Create a new order
  * @route POST /api/payment/order
@@ -63,10 +68,6 @@ exports.verifyPayment = async (req, res) => {
       // Create invoice record if enough details provided
       if (userId || productId || amount) {
         try {
-          const Invoice = require('../models/Invoice');
-          const User = require('../models/User');
-          const Data = require('../models/Data');
-
           // Use userId from request body first, then from authenticated user
           const finalUserId = userId || (req.user && req.user._id);
           
@@ -94,6 +95,19 @@ exports.verifyPayment = async (req, res) => {
 
               console.log('Invoice created successfully:', invoice._id);
               invoiceData.invoiceId = invoice._id;
+
+              // Emit real-time event
+              try {
+                const io = socketIO.getIO();
+                io.emit('new_purchased', { 
+                  userId: user._id, 
+                  invoiceId: invoice._id,
+                  productName: productName || product.name 
+                });
+                console.log('Real-time event: new_purchased emitted');
+              } catch (socketError) {
+                console.error('Socket notification failed:', socketError.message);
+              }
             } else {
               console.warn('User or Product not found during invoice creation');
             }

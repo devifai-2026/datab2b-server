@@ -2,6 +2,7 @@ const Invoice = require('../models/Invoice');
 const User = require('../models/User');
 const Data = require('../models/Data');
 const PDFDocument = require('pdfkit');
+const socketIO = require('../utils/socket');
 
 // @desc Get all invoices (admin)
 // @route GET /api/invoices
@@ -27,7 +28,7 @@ const getMyInvoices = async (req, res) => {
     const userId = req.user._id;
 
     const invoices = await Invoice.find({ user: userId })
-      .populate('product', 'name price')
+      .populate('product', 'name price link')
       .sort({ createdAt: -1 });
 
     res.status(200).json(invoices);
@@ -226,14 +227,15 @@ const downloadInvoice = async (req, res) => {
     doc.moveDown(4);
 
     // Footer
+    const footerY = doc.page.height - 100;
     doc
       .fontSize(9)
       .font('Helvetica')
       .fillColor('rgb(100, 100, 100)')
-      .text('Thank you for your business!', { align: 'center' })
-      .text('This is a computer-generated invoice.', { align: 'center' })
-      .text('For support, contact support@datab2b.in', { align: 'center' })
-      .text(`Generated on ${new Date().toLocaleString()}`, { align: 'center' });
+      .text('Thank you for your business!', 40, footerY, { align: 'center', width: 515 })
+      .text('This is a computer-generated invoice.', { align: 'center', width: 515 })
+      .text('For support, contact support@datab2b.in', { align: 'center', width: 515 })
+      .text(`Generated on ${new Date().toLocaleString()}`, { align: 'center', width: 515 });
 
     // Finalize PDF
     doc.end();
@@ -245,10 +247,55 @@ const downloadInvoice = async (req, res) => {
   }
 };
 
+// @desc Cancel invoice
+// @route PUT /api/invoices/:id/cancel
+// @access Protected
+const cancelInvoice = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+
+    // Check if the invoice belongs to the user or if user is admin
+    // (Assuming req.user is populated by auth middleware)
+    if (invoice.user.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(401).json({ message: 'Not authorized to cancel this invoice' });
+    }
+
+    if (invoice.status === 'canceled') {
+      return res.status(400).json({ message: 'Invoice is already canceled' });
+    }
+
+    invoice.status = 'canceled';
+    await invoice.save();
+
+    // Emit real-time event
+    try {
+      const io = socketIO.getIO();
+      io.emit('invoice_canceled', { 
+        userId: invoice.user, 
+        invoiceId: invoice._id,
+        status: 'canceled' 
+      });
+      console.log('Real-time event: invoice_canceled emitted');
+    } catch (socketError) {
+      console.error('Socket notification failed:', socketError.message);
+    }
+
+    res.status(200).json({ message: 'Invoice canceled successfully', invoice });
+  } catch (error) {
+    console.error('Cancel invoice error:', error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getInvoices,
   getMyInvoices,
   getInvoiceById,
   createInvoice,
   downloadInvoice,
+  cancelInvoice,
 };
