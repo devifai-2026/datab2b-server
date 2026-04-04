@@ -7,13 +7,17 @@ const sendContactEmail = async (req, res) => {
   try {
     const { firstName, lastName, email, service, message } = req.body;
 
+    const subjectLine = service 
+      ? `New Inquiry from ${firstName} ${lastName} - ${service}`
+      : `New General Inquiry from ${firstName} ${lastName}`;
+
     const emailOptions = {
-      email: process.env.CONTACT_RECEIVER_EMAIL || process.env.EMAIL_USER,
-      subject: `New Inquiry from ${firstName} ${lastName} - ${service}`,
+      email: process.env.CONTACT_RECEIVER_EMAIL || process.env.SMTP_USER,
+      subject: subjectLine,
       message: `
         Name: ${firstName} ${lastName}
         Email: ${email}
-        Service: ${service}
+        ${service ? `Service: ${service}` : ''}
         Message: ${message}
       `,
       html: `
@@ -21,7 +25,7 @@ const sendContactEmail = async (req, res) => {
           <h2 style="color: #333;">New Contact Form Submission</h2>
           <p><strong>Name:</strong> ${firstName} ${lastName}</p>
           <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Service Interest:</strong> ${service}</p>
+          ${service ? `<p><strong>Service Interest:</strong> ${service}</p>` : ''}
           <p><strong>Message:</strong></p>
           <div style="background: #f9f9f9; padding: 15px; border-radius: 5px; border-left: 4px solid #4F46E5;">
             ${message}

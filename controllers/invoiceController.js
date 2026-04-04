@@ -194,6 +194,11 @@ const downloadInvoice = async (req, res) => {
       .text('Rate', 430, tableTop + 6)
       .text('Amount', 490, tableTop + 6);
 
+    // Calculations
+    const totalAmount = invoice.amount;
+    const basePrice = Math.round(totalAmount / 1.18);
+    const gstAmount = totalAmount - basePrice;
+
     // Table content
     doc
       .fillColor('black')
@@ -201,8 +206,8 @@ const downloadInvoice = async (req, res) => {
       .font('Helvetica')
       .text(invoice.productName, 50, tableTop + 35)
       .text(String(invoice.quantity), 380, tableTop + 35)
-      .text(`${invoice.currency} ${(invoice.amount / invoice.quantity).toFixed(2)}`, 430, tableTop + 35)
-      .text(`${invoice.currency} ${invoice.amount}`, 490, tableTop + 35);
+      .text(`${invoice.currency} ${(basePrice / invoice.quantity).toFixed(0)}`, 430, tableTop + 35)
+      .text(`${invoice.currency} ${basePrice}`, 490, tableTop + 35);
 
     doc.moveDown(3);
 
@@ -212,17 +217,17 @@ const downloadInvoice = async (req, res) => {
       .fontSize(10)
       .font('Helvetica');
 
-    doc.text('Subtotal:', 380, summaryY);
-    doc.text(`${invoice.currency} ${invoice.amount}`, 490, summaryY);
+    doc.text('Subtotal (Base):', 340, summaryY);
+    doc.text(`${invoice.currency} ${basePrice}`, 490, summaryY);
 
-    doc.text('Tax (0%):', 380, summaryY + 20);
-    doc.text('0.00', 490, summaryY + 20);
+    doc.text('GST (18%):', 340, summaryY + 20);
+    doc.text(`${invoice.currency} ${gstAmount}`, 490, summaryY + 20);
 
     doc
       .font('Helvetica-Bold')
       .fontSize(12)
-      .text('TOTAL:', 380, summaryY + 45);
-    doc.text(`${invoice.currency} ${invoice.amount}`, 490, summaryY + 45);
+      .text('TOTAL (Inc. GST):', 340, summaryY + 45);
+    doc.text(`${invoice.currency} ${totalAmount}`, 490, summaryY + 45);
 
     doc.moveDown(4);
 

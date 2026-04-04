@@ -21,6 +21,7 @@ const userSchema = new mongoose.Schema({
   },
   resetPasswordOTP: String,
   resetPasswordExpires: Date,
+  lastLogin: Date,
 }, {
   timestamps: true,
 });

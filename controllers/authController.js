@@ -1,4 +1,8 @@
 const User = require('../models/User');
+const AdminUser = require('../models/AdminUser');
+const Category = require('../models/Category');
+const Data = require('../models/Data');
+const Invoice = require('../models/Invoice');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const sendEmail = require('../utils/sendEmail');
@@ -59,6 +63,10 @@ const loginUser = async (req, res) => {
       if (user.active === false) {
         return res.status(403).json({ message: 'Account is deactivated. Contact administrator.' });
       }
+
+      user.lastLogin = Date.now();
+      await user.save();
+
       res.json({
         _id: user._id,
         name: user.name,
@@ -81,12 +89,26 @@ const adminLogin = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (email === 'admin@datab2b.in' && password === 'admin123') {
-      res.json({
-        _id: 'static-admin-id',
+    let user = await AdminUser.findOne({ email });
+
+    // Handle initial setup: Create default admin if it doesn't exist and credentials match
+    if (!user && email === 'admin@datab2b.in' && password === 'Admin@123') {
+      user = await AdminUser.create({
         name: 'Administrator',
         email: 'admin@datab2b.in',
-        token: generateToken('static-admin-id'),
+        password: 'Admin@123',
+      });
+    }
+
+    if (user && (await user.matchPassword(password))) {
+      user.lastLogin = Date.now();
+      await user.save();
+
+      res.json({
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        token: generateToken(user._id),
       });
     } else {
       res.status(401).json({ message: 'Invalid admin credentials' });
@@ -231,7 +253,13 @@ const verifyOTP = async (req, res) => {
 // @access  Private
 const updateUserProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    // Try finding in AdminUser first
+    let user = await AdminUser.findById(req.user._id);
+    
+    if (!user) {
+      // Fallback to User collection
+      user = await User.findById(req.user._id);
+    }
 
     if (user) {
       user.name = req.body.name || user.name;
@@ -249,6 +277,27 @@ const updateUserProfile = async (req, res) => {
         email: updatedUser.email,
         token: generateToken(updatedUser._id),
       });
+    } else {
+      res.status(404).json({ message: 'User not found' });
+    }
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get user profile
+// @route   GET /api/auth/profile
+// @access  Private
+const getUserProfile = async (req, res) => {
+  try {
+    let user = await AdminUser.findById(req.user._id).select('-password');
+    
+    if (!user) {
+      user = await User.findById(req.user._id).select('-password');
+    }
+
+    if (user) {
+      res.json(user);
     } else {
       res.status(404).json({ message: 'User not found' });
     }
@@ -283,6 +332,39 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
+// @desc    Get dashboard stats
+// @route   GET /api/auth/stats
+// @access  Private/Admin
+const getDashboardStats = async (req, res) => {
+  try {
+    const [totalUsers, totalCategories, totalDatasets, invoices] = await Promise.all([
+      User.countDocuments({}),
+      Category.countDocuments({}),
+      Data.countDocuments({}),
+      Invoice.find({ status: 'paid' })
+    ]);
+
+    const totalRevenue = invoices.reduce((sum, inv) => sum + inv.amount, 0);
+
+    console.log('--- DASHBOARD STATS DEBUG ---');
+    console.log('Users:', totalUsers);
+    console.log('Categories:', totalCategories);
+    console.log('Datasets:', totalDatasets);
+    console.log('Paid Invoices:', invoices.length);
+    console.log('Total Revenue:', totalRevenue);
+
+    res.json({
+      users: totalUsers,
+      categories: totalCategories,
+      datasets: totalDatasets,
+      revenue: Math.round(totalRevenue)
+    });
+  } catch (error) {
+    console.error('Stats Error:', error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
 const getUsers = async (req, res) => {
   try {
     const users = await User.find({}).select('-password');
@@ -300,6 +382,8 @@ module.exports = {
   verifyOTP,
   resetPassword,
   updateUserProfile,
+  getUserProfile,
+  getDashboardStats,
   getUsers,
   updateUserStatus,
 };

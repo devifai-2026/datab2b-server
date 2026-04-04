@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const AdminUser = require('../models/AdminUser');
 
 const protect = async (req, res, next) => {
   let token;
@@ -15,15 +16,11 @@ const protect = async (req, res, next) => {
       // Verify token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      // Handle static admin bypass
-      if (decoded.id === 'static-admin-id') {
-        req.user = {
-          _id: 'static-admin-id',
-          name: 'Administrator',
-          email: 'admin@datab2b.in'
-        };
-      } else {
-        // Get user from the token
+      // Try finding in AdminUser first
+      req.user = await AdminUser.findById(decoded.id).select('-password');
+      
+      if (!req.user) {
+        // Fallback to User collection
         req.user = await User.findById(decoded.id).select('-password');
       }
 
@@ -39,7 +36,7 @@ const protect = async (req, res, next) => {
   }
 
   if (!token) {
-    res.status(401).json({ message: 'Not authorized, no token' });
+    return res.status(401).json({ message: 'Not authorized, no token' });
   }
 };
 
